@@ -1,0 +1,137 @@
+# Agente de Reserving — construcción incremental
+
+Implementación propia, paso a paso, del **Reserve Development Agent** ilustrado por el CAS en
+*The CAS AI Primer: Practical Guidance for Actuaries* (2nd ed., junio 2026), Apéndice 5
+("Illustrative Reserving Agent Workflow"): un workflow multilínea con agentes especializados
+(Data, Development, Methods, Synthesis, Documentation) y cuatro checkpoints de revisión humana.
+
+## Referencias
+
+- **Fuente de la arquitectura objetivo**: CAS AI Primer, sección "Agentic AI" (pág. 8–12) y
+  Apéndice 5 (pág. 25). Principio rector (ver cita completa en `01_data_agent.ipynb`): toda
+  la aritmética corre en código Python/R, nunca directamente en el LLM. Esta es la ruta
+  que gobierna el roadmap del proyecto.
+- **Referencia de implementación**: [IAA-AITF/Actuarial-AI-Case-Studies](https://github.com/IAA-AITF/Actuarial-AI-Case-Studies),
+  en particular `case-studies/2025/data_analysis_multi-agent_system` (LangGraph + OpenAI,
+  patrón supervisor/agentes especializados). Este proyecto sigue el mismo stack
+  (LangGraph + OpenAI) y el formato de carpeta (`README.md` + notebook + `requirements.txt`)
+  usado por ese repositorio, aunque no es una contribución al mismo.
+- **Referencia complementaria (secundaria)**: Milliman, *"How to monitor loss development: 3
+  diagnostics beyond the loss triangle"* (2026) — introduce tres diagnósticos de gestión
+  (actual-vs-esperado, reserve walk, frecuencia/severidad normalizada por exposición) que se
+  incorporarán como indicadores adicionales en el Synthesis/Documentation Agent, **sin
+  desviar el roadmap principal, que sigue siendo la ruta del CAS**.
+- Entorno de desarrollo: **Google Colab**, usando la API de OpenAI (la API key se introduce
+  de forma interactiva en cada sesión, nunca se guarda en el notebook ni en el repo).
+
+## Enfoque: "poco a poco"
+
+Siguiendo la recomendación del propio primer ("Nivel 2: empezar acotado — una línea de
+negocio, una tarea bien definida, criterios de éxito medibles — y expandir el alcance solo
+tras demostrar fiabilidad"), el desarrollo avanza en incrementos pequeños y revisables, cada
+uno como su propio notebook:
+
+| # | Notebook | Alcance | Estado |
+|---|---|---|---|
+| 1 | [`notebooks/01_data_agent.ipynb`](notebooks/01_data_agent.ipynb) | Data Agent: carga los 6 segmentos, valida un triángulo (línea inicial: Autos/RC Personales) — completitud, vigencia de diagonal, pagado ≤ incurrido — y redacta resumen. Checkpoint 1. | ✅ Hecho |
+| — | [`notebooks/02_visualizacion_triangulos.ipynb`](notebooks/02_visualizacion_triangulos.ipynb) | Notebook de apoyo (no es un agente): triángulos interactivos, curvas de desarrollo, LDFs, frecuencia/severidad, comparación preliminar vs. benchmark de la compañía. | ✅ Hecho |
+| 2 | `03_development_methods_agent.ipynb` | Development Agent (LDFs, factor bounds) + Methods Agent (Chain-Ladder, BF, Expected Loss) para la línea inicial. Checkpoint 2. | ⏳ Próximo |
+| 3 | `04_multilinea_synthesis_agent.ipynb` | Extensión a los 6 segmentos en paralelo + Synthesis Agent (IBNR de portfolio, reasonableness check, diagnósticos AvE/frecuencia-severidad). Checkpoint 3. | Pendiente |
+| 4 | `05_documentation_agent.ipynb` | Documentation Agent: comentario, exhibits, audit log. Checkpoint 4 (sign-off). | Pendiente |
+
+## Datos
+
+`data/synthetic_reserving_data.csv` (y su equivalente `.xlsx`) es una base **sintética**
+generada a partir de la plantilla real de la base de datos modelo del usuario (misma
+estructura de columnas, mismos segmentos y mismo periodo, pero con valores inventados —
+la plantilla original venía a cero). Esto permite desarrollar y probar el agente de punta a
+punta sin usar datos reales, y sustituir el CSV por datos reales el día que estén disponibles
+sin tocar el código (mismo esquema exacto).
+
+Esquema (formato "tidy"/long, una fila por celda):
+
+| columna | descripción |
+|---|---|
+| `LOB` | línea de negocio (`Autos`, `Hogar`) |
+| `GHR` | garantía/segmento dentro de la línea |
+| `Business` | canal (`Direct`) |
+| `Type_of_claim` | tipo de siniestro (`Only Attritional`) |
+| `Origin_Date` | año de ocurrencia (1 de enero de ese año) |
+| `Development_Date` | fecha de evaluación (1 de enero del año de evaluación) |
+| `Dataset_type` | qué mide la fila (ver abajo) |
+| `Value` | valor numérico |
+
+**6 segmentos** (LOB × GHR) — cada uno equivale a una "línea" del diagrama del CAS:
+
+| LOB | GHR | Tipo de cola (aprox.) |
+|---|---|---|
+| Autos | RC Personales | Larga (daño corporal) |
+| Autos | RC Materiales | Media |
+| Autos | Daños Propios | Corta |
+| Hogar | Atmosféricos | Corta (volátil) |
+| Hogar | Resto | Media |
+| Hogar | Total | (= Atmosféricos + Resto) |
+
+**13 `Dataset_type`**: 8 en formato triángulo (`Paid Claims`, `Incurred Claims`,
+`Outstanding Claims`, `Recoveries`, `Paid ALAE`, `Reported/Open/Closed Claim Counts`) y 5
+anuales, uno por año de ocurrencia (`Exposure Measure`, `Ultimate Premiums`,
+`IBNR (Company)`, `Ultimate Cost (Company)`, `Gross to Net Ratio (Company)` — estos últimos
+son el **indicador booked de la compañía**, útil para comparar contra el IBNR/ultimate que
+calcule nuestro propio agente, en el espíritu de un análisis actual-vs-esperado).
+
+Cuando se disponga de datos reales: sustituir `data/synthetic_reserving_data.csv`
+manteniendo exactamente este esquema de columnas, o ajustar `DATA_PATH` en los notebooks.
+
+## Cómo ejecutar
+
+### Opción A — GitHub + Colab (recomendado para ir guardando el avance)
+
+1. **Crear el repositorio en GitHub** (una sola vez):
+   ```bash
+   cd "Agente-Reserving-CAS"
+   git init
+   git add .
+   git commit -m "Incremento 1: Data Agent + visualizacion de triangulos"
+   ```
+   Luego crea un repo vacío en GitHub (botón "New repository", sin README/licencia) y
+   conéctalo:
+   ```bash
+   git remote add origin https://github.com/<tu-usuario>/agente-reserving-cas.git
+   git branch -M main
+   git push -u origin main
+   ```
+2. **Abrir un notebook en Colab directamente desde GitHub**: en [colab.research.google.com](https://colab.research.google.com),
+   pestaña "GitHub", pega la URL de tu repo y selecciona el notebook (p. ej.
+   `notebooks/01_data_agent.ipynb`). Colab lo abre en modo lectura desde GitHub.
+3. **Guardar cambios de vuelta a GitHub**: en Colab, `Archivo → Guardar una copia en GitHub`,
+   eligiendo la misma ruta/rama. Así cada sesión de trabajo queda versionada.
+4. El notebook necesita `data/synthetic_reserving_data.csv` en `../data/` relativo a
+   `notebooks/`: si clonaste el repo completo en el entorno de Colab (`!git clone ...` en la
+   primera celda) la ruta relativa ya funciona tal cual.
+
+### Opción B — Subida manual a Colab (para probar rápido, sin Git)
+
+1. Ve a [colab.research.google.com](https://colab.research.google.com) → "Subir" → selecciona
+   `01_data_agent.ipynb` (o el que quieras ejecutar).
+2. En el panel lateral izquierdo (icono de carpeta), sube también
+   `synthetic_reserving_data.csv` a la carpeta `/content/`.
+3. Cambia `DATA_PATH = "../data/synthetic_reserving_data.csv"` por
+   `DATA_PATH = "synthetic_reserving_data.csv"` (ruta plana, ya que no hay estructura de
+   carpetas al subir archivos sueltos).
+4. Ejecuta las celdas en orden. Cuando se solicite, pega tu API key de OpenAI (con tu cuenta
+   ya creada, la key se genera en [platform.openai.com/api-keys](https://platform.openai.com/api-keys)).
+
+En ambos casos:
+5. Revisa el resumen del Data Agent y los triángulos.
+6. **Confirma el checkpoint humano** (`checkpoint_1_confirmed = True`) antes de considerar el
+   incremento cerrado.
+
+## Principios de gobernanza (del propio primer, aplicados aquí)
+
+- Human-in-the-loop en cada checkpoint: ningún agente avanza de etapa sin confirmación
+  explícita del actuario.
+- Toda la aritmética (factores de desarrollo, IBNR, ratios) se calcula en Python puro; el
+  LLM solo interpreta, redacta o decide entre alternativas ya calculadas.
+- Versión de modelo fijada explícitamente (`gpt-4o-mini` en el notebook 1) para reproducibilidad.
+- El resumen de cada agente se limita a los datos que se le pasan explícitamente — no se le
+  pide al LLM que "invente" ni recalcule cifras.
