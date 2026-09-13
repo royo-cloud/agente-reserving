@@ -36,8 +36,13 @@ uno como su propio notebook:
 | 1 | [`notebooks/01_data_agent.ipynb`](notebooks/01_data_agent.ipynb) | Data Agent: carga los 6 segmentos, valida un triángulo (línea inicial: Autos/RC Personales) — completitud, vigencia de diagonal, pagado ≤ incurrido — y redacta resumen. Checkpoint 1. | ✅ Hecho |
 | — | [`notebooks/02_visualizacion_triangulos.ipynb`](notebooks/02_visualizacion_triangulos.ipynb) | Notebook de apoyo (no es un agente): triángulos interactivos, curvas de desarrollo, LDFs, frecuencia/severidad, comparación preliminar vs. benchmark de la compañía. | ✅ Hecho |
 | 2 | [`notebooks/03_development_methods_agent.ipynb`](notebooks/03_development_methods_agent.ipynb) | Development Agent + Methods Agent **interactivos** (widgets) para la línea inicial. Checkpoint 2 con overrides justificados y log de auditoría. | ✅ Hecho |
-| 3 | `04_multilinea_synthesis_agent.ipynb` | Extensión a los 6 segmentos en paralelo + Synthesis Agent (IBNR de portfolio, reasonableness check, diagnósticos AvE/frecuencia-severidad). Checkpoint 3. | Pendiente |
+| 3 | [`notebooks/04_multilinea_synthesis_agent.ipynb`](notebooks/04_multilinea_synthesis_agent.ipynb) | Extensión a las 5 líneas independientes en paralelo (metodología por defecto + override plano por segmento) + Synthesis Agent (IBNR de portfolio, loss ratio, reserve-to-premium, movimiento de última evaluación, AvE agregado, reasonableness check). Checkpoint 3. | ✅ Hecho |
 | 4 | `05_documentation_agent.ipynb` | Documentation Agent: comentario, exhibits, audit log. Checkpoint 4 (sign-off). | Pendiente |
+
+**Nota**: la base tiene 6 combinaciones LOB×GHR, pero `Hogar/Total` es un *rollup* derivado
+(= `Atmosféricos` + `Resto`), no una línea de exposición independiente — el Incremento 3 lo
+excluye del portfolio (con una comprobación de reconciliación automática) para no contar esa
+prima/pérdida dos veces.
 
 ### Interactividad del Incremento 2 (`03_development_methods_agent.ipynb`)
 
