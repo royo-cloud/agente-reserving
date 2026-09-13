@@ -43,25 +43,28 @@ uno como su propio notebook:
 
 Pensado para que el actuario decida con apoyo visual, no editando código:
 
-- **Selección de factores ATA con clic** (al estilo de ResQ/Arius), **una transición de
-  periodo a la vez** (selector + ◀ ▶, igual que la navegación por AY): eje X = año de
-  ocurrencia con el **más reciente a la izquierda y el más antiguo a la derecha**, eje Y =
-  factor edad-edad individual — para ver de un vistazo tendencias o anomalías leyendo hacia
-  atrás en el tiempo. Se hace **clic directamente sobre un punto** para excluirlo/incluirlo
-  (se marca en rojo con una ✕); los incluidos que superan el bounds check (>20%) se ven en
-  naranja. Una **línea roja horizontal** muestra el LDF (media ponderada por volumen)
-  resultante y se recalcula al instante con cada clic.
+- **Tabla de factores individuales + 11 medias candidatas** (al estilo de software de
+  reserving profesional): `Volume-1..5`, `Volume-all`, `Vol+0.9-all` (ponderada con
+  decaimiento geométrico), `Simple-all`, `Lowest-all`, `Highest-all` y `Volume-10 Ex hi/lo`
+  (excluye el más alto y el más bajo). Los años excluidos se muestran en gris cursiva; la
+  media actualmente seleccionada por columna se resalta en verde. Un **método global**
+  (desplegable) se aplica a todos los periodos, con posibilidad de **override por periodo**.
+- **Gráfico de apoyo por transición de periodo** (selector + ◀ ▶, eje X cronológico
+  ascendente): factores ATA individuales, barras de volumen (incurrido previo) en eje
+  secundario, la media **seleccionada** en rojo grueso, y las otras 10 medias candidatas como
+  líneas finas ocultas — se activan haciendo clic en su nombre en la leyenda para comparar.
+  **Clic en un punto** para excluirlo/incluirlo (✕ roja = excluido; naranja = incluido pero
+  fuera del bounds check, >20% de desviación).
 - **Factor de cola**: sin cola (1.000), manual (deslizador), o un ajuste exponencial
   simplificado sobre los propios LDFs (posible mejora futura: curva de Sherman).
 - **Método por año de ocurrencia**: automático (regla de madurez) o forzado por año
   (Chain-Ladder / BF / Expected Loss).
-- **Gráfico de desarrollo real vs. proyectado, un año de ocurrencia a la vez**: selector
-  desplegable + botones ◀ Anterior / Siguiente ▶ para navegar entre los 10 AY sin saturar la
-  vista. Muestra curva observada (sólida) + proyectada a ultimate (discontinua), líneas de
-  referencia con nombre propio en la leyenda para el ultimate seleccionado (con el método
-  usado) y el `Ultimate Cost (Company)`, y el **% del ultimate registrado alcanzado** en eje
-  secundario — con una línea de resumen (método, % desarrollado, ultimate, IBNR, desviación)
-  debajo del gráfico.
+- **Vista de portfolio**: desarrollo real (sólido) vs. proyectado (discontinuo) de las 10
+  líneas de ocurrencia a la vez, coloreadas por AY.
+- **Vista detallada, un año de ocurrencia a la vez**: selector + ◀ ▶ para navegar sin saturar
+  la vista. Curva observada/proyectada, líneas de referencia con nombre propio en la leyenda
+  para el ultimate seleccionado (con el método usado) y el `Ultimate Cost (Company)`, y el
+  **% del ultimate registrado alcanzado** en eje secundario — con una línea de resumen debajo.
 - **Tabla de resumen con formato condicional** (color por desviación vs. la compañía, barras
   de magnitud de IBNR).
 - **AvE / Backtesting**: dos vistas retrospectivas con el LDF y la cola actualmente
@@ -70,8 +73,9 @@ Pensado para que el actuario decida con apoyo visual, no editando código:
   evolución del ultimate implícito de un AY a través de sus valoraciones sucesivas, para ver
   si la estimación se ha ido estabilizando o sigue siendo volátil. Botón propio
   (**📊 Actualizar AvE/Backtesting**) para no recalcularlo en cada clic.
-- **Checkpoint 2** con justificación obligatoria si hay exclusiones/cola manual/overrides, y
-  log de auditoría en JSON (`data/audit_log_checkpoint2_<LOB>_<GHR>.json`).
+- **Checkpoint 2** con justificación obligatoria si hay exclusiones, medias/métodos no
+  estándar (globales o por periodo), cola manual, u overrides de método por año, y log de
+  auditoría en JSON (`data/audit_log_checkpoint2_<LOB>_<GHR>.json`).
 
 Los widgets (`ipywidgets`) funcionan de forma nativa en Colab. El gráfico clicable usa
 `plotly.graph_objects.FigureWidget`, que en Plotly 6.x requiere el paquete `anywidget`
