@@ -35,9 +35,51 @@ uno como su propio notebook:
 |---|---|---|---|
 | 1 | [`notebooks/01_data_agent.ipynb`](notebooks/01_data_agent.ipynb) | Data Agent: carga los 6 segmentos, valida un triángulo (línea inicial: Autos/RC Personales) — completitud, vigencia de diagonal, pagado ≤ incurrido — y redacta resumen. Checkpoint 1. | ✅ Hecho |
 | — | [`notebooks/02_visualizacion_triangulos.ipynb`](notebooks/02_visualizacion_triangulos.ipynb) | Notebook de apoyo (no es un agente): triángulos interactivos, curvas de desarrollo, LDFs, frecuencia/severidad, comparación preliminar vs. benchmark de la compañía. | ✅ Hecho |
-| 2 | [`notebooks/03_development_methods_agent.ipynb`](notebooks/03_development_methods_agent.ipynb) | Development Agent (LDF ponderado por volumen a 5 años, bounds check >20%, factor de cola) + Methods Agent (Chain-Ladder, BF, Expected Loss, selección por madurez, IBNR) para la línea inicial. Checkpoint 2 con overrides justificados. | ✅ Hecho |
+| 2 | [`notebooks/03_development_methods_agent.ipynb`](notebooks/03_development_methods_agent.ipynb) | Development Agent + Methods Agent **interactivos** (widgets) para la línea inicial. Checkpoint 2 con overrides justificados y log de auditoría. | ✅ Hecho |
 | 3 | `04_multilinea_synthesis_agent.ipynb` | Extensión a los 6 segmentos en paralelo + Synthesis Agent (IBNR de portfolio, reasonableness check, diagnósticos AvE/frecuencia-severidad). Checkpoint 3. | Pendiente |
 | 4 | `05_documentation_agent.ipynb` | Documentation Agent: comentario, exhibits, audit log. Checkpoint 4 (sign-off). | Pendiente |
+
+### Interactividad del Incremento 2 (`03_development_methods_agent.ipynb`)
+
+Pensado para que el actuario decida con apoyo visual, no editando código:
+
+- **Selección de factores ATA con clic** (al estilo de ResQ/Arius): un gráfico de línea por
+  cada transición de periodo (12→24, 24→36, ...) con el factor individual de cada año de
+  ocurrencia — para ver de un vistazo tendencias o anomalías. Se hace **clic directamente
+  sobre un punto** para excluirlo/incluirlo (se marca en rojo con una ✕); los incluidos que
+  superan el bounds check (>20%) se ven en naranja. Una **línea roja horizontal** muestra el
+  LDF seleccionado y se recalcula al instante con cada clic.
+- **Factor de cola**: sin cola (1.000), manual (deslizador), o un ajuste exponencial
+  simplificado sobre los propios LDFs (posible mejora futura: curva de Sherman).
+- **Método por año de ocurrencia**: automático (regla de madurez) o forzado por año
+  (Chain-Ladder / BF / Expected Loss).
+- **Gráfico de desarrollo real vs. proyectado, un año de ocurrencia a la vez**: selector
+  desplegable + botones ◀ Anterior / Siguiente ▶ para navegar entre los 10 AY sin saturar la
+  vista. Muestra curva observada (sólida) + proyectada a ultimate (discontinua), líneas de
+  referencia con nombre propio en la leyenda para el ultimate seleccionado (con el método
+  usado) y el `Ultimate Cost (Company)`, y el **% del ultimate registrado alcanzado** en eje
+  secundario — con una línea de resumen (método, % desarrollado, ultimate, IBNR, desviación)
+  debajo del gráfico.
+- **Tabla de resumen con formato condicional** (color por desviación vs. la compañía, barras
+  de magnitud de IBNR).
+- **AvE / Backtesting**: dos vistas retrospectivas con el LDF y la cola actualmente
+  seleccionados — (1) desarrollo esperado vs. real agregado por año de evaluación (portfolio
+  completo de la línea, como un AvE tradicional pero con tu propia metodología), y (2) la
+  evolución del ultimate implícito de un AY a través de sus valoraciones sucesivas, para ver
+  si la estimación se ha ido estabilizando o sigue siendo volátil. Botón propio
+  (**📊 Actualizar AvE/Backtesting**) para no recalcularlo en cada clic.
+- **Checkpoint 2** con justificación obligatoria si hay exclusiones/cola manual/overrides, y
+  log de auditoría en JSON (`data/audit_log_checkpoint2_<LOB>_<GHR>.json`).
+
+Los widgets (`ipywidgets`) funcionan de forma nativa en Colab. El gráfico clicable usa
+`plotly.graph_objects.FigureWidget`, que en Plotly 6.x requiere el paquete `anywidget`
+(incluido en `requirements.txt` y en la celda de instalación) — funciona igual en Jupyter y en
+Colab; si el primer clic de la sesión no responde, vuelve a ejecutar esa celda una vez (el
+canal del widget a veces tarda un instante en establecerse tras un reinicio).
+
+Los clics en el gráfico de LDFs recalculan al instante. Tras cambiar el factor de cola o el
+método de algún año, pulsa **🔄 Recalcular** para propagar el cambio a la tabla y al gráfico de
+desarrollo; el resumen del LLM y el checkpoint usan siempre el último resultado recalculado.
 
 ## Datos
 
