@@ -43,12 +43,14 @@ uno como su propio notebook:
 
 Pensado para que el actuario decida con apoyo visual, no editando código:
 
-- **Selección de factores ATA con clic** (al estilo de ResQ/Arius): un gráfico de línea por
-  cada transición de periodo (12→24, 24→36, ...) con el factor individual de cada año de
-  ocurrencia — para ver de un vistazo tendencias o anomalías. Se hace **clic directamente
-  sobre un punto** para excluirlo/incluirlo (se marca en rojo con una ✕); los incluidos que
-  superan el bounds check (>20%) se ven en naranja. Una **línea roja horizontal** muestra el
-  LDF seleccionado y se recalcula al instante con cada clic.
+- **Selección de factores ATA con clic** (al estilo de ResQ/Arius), **una transición de
+  periodo a la vez** (selector + ◀ ▶, igual que la navegación por AY): eje X = año de
+  ocurrencia con el **más reciente a la izquierda y el más antiguo a la derecha**, eje Y =
+  factor edad-edad individual — para ver de un vistazo tendencias o anomalías leyendo hacia
+  atrás en el tiempo. Se hace **clic directamente sobre un punto** para excluirlo/incluirlo
+  (se marca en rojo con una ✕); los incluidos que superan el bounds check (>20%) se ven en
+  naranja. Una **línea roja horizontal** muestra el LDF (media ponderada por volumen)
+  resultante y se recalcula al instante con cada clic.
 - **Factor de cola**: sin cola (1.000), manual (deslizador), o un ajuste exponencial
   simplificado sobre los propios LDFs (posible mejora futura: curva de Sherman).
 - **Método por año de ocurrencia**: automático (regla de madurez) o forzado por año
