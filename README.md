@@ -36,7 +36,7 @@ uno como su propio notebook:
 | 1 | [`notebooks/01_data_agent.ipynb`](notebooks/01_data_agent.ipynb) | Data Agent: carga los 6 segmentos, valida un triángulo (línea inicial: Autos/RC Personales) — completitud, vigencia de diagonal, pagado ≤ incurrido — y redacta resumen. Checkpoint 1. | ✅ Hecho |
 | — | [`notebooks/02_visualizacion_triangulos.ipynb`](notebooks/02_visualizacion_triangulos.ipynb) | Notebook de apoyo (no es un agente): triángulos interactivos, curvas de desarrollo, LDFs, frecuencia/severidad, comparación preliminar vs. benchmark de la compañía. | ✅ Hecho |
 | 2 | [`notebooks/03_development_methods_agent.ipynb`](notebooks/03_development_methods_agent.ipynb) | Development Agent + Methods Agent **interactivos** (widgets) para la línea inicial. Checkpoint 2 con overrides justificados y log de auditoría. | ✅ Hecho |
-| 3 | [`notebooks/04_multilinea_synthesis_agent.ipynb`](notebooks/04_multilinea_synthesis_agent.ipynb) | Un **selector de línea** da acceso, para cualquiera de las 5 líneas, al mismo análisis interactivo completo del Incremento 2 (medias candidatas, gráfico ATA clicable, cola, métodos por AY) con **estado independiente por línea** — cambiar de línea no pierde lo ya ajustado en las demás. Checkpoint 2 por línea + Synthesis Agent (IBNR de portfolio, loss ratio, reserve-to-premium, movimiento de última evaluación, AvE agregado, reasonableness check, con detalle de la línea seleccionada). Checkpoint 3. | ✅ Hecho |
+| 3 | [`notebooks/04_multilinea_synthesis_agent.ipynb`](notebooks/04_multilinea_synthesis_agent.ipynb) | Un **selector de línea** da acceso, para cualquiera de las 5 líneas, a un **panel unificado con pestañas** (medias candidatas + ATA clicable, cola y métodos, desarrollo, **Agente vs. Actuario**, **frecuencia y severidad**, AvE, resumen+LLM, checkpoint) con **estado independiente por línea**. Checkpoint 2 por línea + Synthesis Agent (IBNR de portfolio, loss ratio, reserve-to-premium, movimiento de última evaluación, AvE agregado, reasonableness check, detalle de la línea seleccionada). Checkpoint 3. | ✅ Hecho |
 | 4 | `05_documentation_agent.ipynb` | Documentation Agent: comentario, exhibits, audit log. Checkpoint 4 (sign-off). | Pendiente |
 
 **Nota**: la base tiene 6 combinaciones LOB×GHR, pero `Hogar/Total` es un *rollup* derivado
@@ -47,9 +47,13 @@ prima/pérdida dos veces.
 ### Interactividad del Incremento 2 (`03_development_methods_agent.ipynb`)
 
 El mismo bloque interactivo descrito aquí está también disponible **para las 5 líneas, con un
-selector**, dentro de `04_multilinea_synthesis_agent.ipynb` (sección 4) — usa el 03 si solo
-quieres trabajar una línea sin el resto del portfolio; usa el 04 si quieres ir y venir entre
-líneas y ver la síntesis de portfolio a la vez.
+selector**, dentro de `04_multilinea_synthesis_agent.ipynb` — organizado en un **panel único
+con pestañas** (estilo software de reserving) que además añade dos pestañas nuevas: **"Agente
+vs. Actuario"** (compara el ultimate 100% automático contra el resultado de tu configuración
+actual — el porqué de toda esta interactividad) y **"Frecuencia y severidad"** (coste medio,
+frecuencia, nº de siniestros e incurrido por AY). Usa el 03 si solo quieres trabajar una línea
+sin el resto del portfolio; usa el 04 si quieres ir y venir entre líneas y ver la síntesis de
+portfolio a la vez.
 
 Pensado para que el actuario decida con apoyo visual, no editando código:
 
