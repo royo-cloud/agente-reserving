@@ -17,10 +17,12 @@ Implementación propia, paso a paso, del **Reserve Development Agent** ilustrado
   (LangGraph + OpenAI) y el formato de carpeta (`README.md` + notebook + `requirements.txt`)
   usado por ese repositorio, aunque no es una contribución al mismo.
 - **Referencia complementaria (secundaria)**: Milliman, *"How to monitor loss development: 3
-  diagnostics beyond the loss triangle"* (2026) — introduce tres diagnósticos de gestión
-  (actual-vs-esperado, reserve walk, frecuencia/severidad normalizada por exposición) que se
-  incorporarán como indicadores adicionales en el Synthesis/Documentation Agent, **sin
-  desviar el roadmap principal, que sigue siendo la ruta del CAS**.
+  diagnostics beyond the loss triangle"* (2026) — introduce tres diagnósticos de gestión:
+  actual-vs-esperado, reserve walk y frecuencia/severidad normalizada por exposición. Los tres
+  están incorporados como indicadores del Synthesis/Documentation Agent (AvE: secciones 6 y 12
+  de `04_...ipynb`; reserve walk: sección 11.5 de `04_...ipynb` y sección 4 de
+  `05_documentation_agent.ipynb`; frecuencia/severidad: pestaña homónima de `04_...ipynb`),
+  **sin desviar el roadmap principal, que sigue siendo la ruta del CAS**.
 - Entorno de desarrollo: **Google Colab**, usando la API de OpenAI (la API key se introduce
   de forma interactiva en cada sesión, nunca se guarda en el notebook ni en el repo).
 
@@ -36,8 +38,8 @@ uno como su propio notebook:
 | 1 | [`notebooks/01_data_agent.ipynb`](notebooks/01_data_agent.ipynb) | Data Agent: carga los 6 segmentos, valida un triángulo (línea inicial: Autos/RC Personales) — completitud, vigencia de diagonal, pagado ≤ incurrido — y redacta resumen. Checkpoint 1. | ✅ Hecho |
 | — | [`notebooks/02_visualizacion_triangulos.ipynb`](notebooks/02_visualizacion_triangulos.ipynb) | Notebook de apoyo (no es un agente): triángulos interactivos, curvas de desarrollo, LDFs, frecuencia/severidad, comparación preliminar vs. benchmark de la compañía. | ✅ Hecho |
 | 2 | [`notebooks/03_development_methods_agent.ipynb`](notebooks/03_development_methods_agent.ipynb) | Development Agent + Methods Agent **interactivos** (widgets) para la línea inicial. Checkpoint 2 con overrides justificados y log de auditoría. | ✅ Hecho |
-| 3 | [`notebooks/04_multilinea_synthesis_agent.ipynb`](notebooks/04_multilinea_synthesis_agent.ipynb) | Un **selector de línea** da acceso, para cualquiera de las 5 líneas, a un **panel unificado con pestañas** (medias candidatas + ATA clicable, cola y métodos, desarrollo, **Agente vs. Actuario**, **frecuencia y severidad**, AvE, resumen+LLM, checkpoint) con **estado independiente por línea**. Checkpoint 2 por línea + Synthesis Agent (IBNR de portfolio, loss ratio, reserve-to-premium, movimiento de última evaluación, AvE agregado, reasonableness check, detalle de la línea seleccionada). Checkpoint 3. | ✅ Hecho |
-| 4 | `05_documentation_agent.ipynb` | Documentation Agent: comentario, exhibits, audit log. Checkpoint 4 (sign-off). | Pendiente |
+| 3 | [`notebooks/04_multilinea_synthesis_agent.ipynb`](notebooks/04_multilinea_synthesis_agent.ipynb) | Un **selector de línea** da acceso, para cualquiera de las 5 líneas, a un **panel unificado con pestañas** (medias candidatas + ATA clicable, cola y métodos, desarrollo, **Agente vs. Actuario**, **frecuencia y severidad**, AvE, resumen+LLM, checkpoint) con **estado independiente por línea**. Checkpoint 2 por línea + Synthesis Agent (IBNR de portfolio, loss ratio, reserve-to-premium, **reserve walk** contra la evaluación anterior, AvE agregado, reasonableness check, detalle de la línea seleccionada). Checkpoint 3, que guarda un **paquete de evaluación** (`data/audit_log_checkpoint3_portfolio.json` + histórico en `data/audit_log_history.json`) para el Incremento 4. | ✅ Hecho |
+| 4 | [`notebooks/05_documentation_agent.ipynb`](notebooks/05_documentation_agent.ipynb) | Documentation Agent: lee el paquete del Checkpoint 3 (no recalcula nada) y genera el documento — resumen ejecutivo con narración LLM y comparación vs. la evaluación anterior, validación (AvE), reserve walk, y tabla de metodologías aplicadas con gráfico interactivo. Checkpoint 4 (sign-off). | ✅ Hecho |
 
 **Nota**: la base tiene 6 combinaciones LOB×GHR, pero `Hogar/Total` es un *rollup* derivado
 (= `Atmosféricos` + `Resto`), no una línea de exposición independiente — el Incremento 3 lo
@@ -100,6 +102,27 @@ canal del widget a veces tarda un instante en establecerse tras un reinicio).
 Los clics en el gráfico de LDFs recalculan al instante. Tras cambiar el factor de cola o el
 método de algún año, pulsa **🔄 Recalcular** para propagar el cambio a la tabla y al gráfico de
 desarrollo; el resumen del LLM y el checkpoint usan siempre el último resultado recalculado.
+
+### Del checkpoint al documento: por qué hay que subir los JSON de `data/`
+
+El Checkpoint 3 de `04_multilinea_synthesis_agent.ipynb` guarda dos ficheros en `data/`:
+`audit_log_checkpoint3_portfolio.json` (la evaluación actual) y `audit_log_history.json` (lista
+de todas las evaluaciones confirmadas hasta ahora). `05_documentation_agent.ipynb` **los lee, no
+recalcula nada** — por eso, a diferencia de otros artefactos de prueba, estos dos ficheros **sí
+hay que subirlos a GitHub** después de confirmar el Checkpoint 3: como cada sesión de Colab
+parte de un `git clone` limpio, sin ese commit el Documentation Agent no tendría con qué
+trabajar en la siguiente sesión, y el **reserve walk** (sección 11.5 del notebook 04 y sección 4
+del 05) tampoco tendría una "evaluación anterior" con la que comparar la próxima vez.
+
+Antes, el Synthesis Agent mostraba una columna `movimiento_ultima_eval` (la diferencia entre las
+dos últimas diagonales del triángulo de incurrido) que no se correspondía con ningún diagnóstico
+real y confundía más de lo que aclaraba. Se ha sustituido por un **reserve walk** propiamente
+dicho (segundo diagnóstico del paper de Milliman): descompone el movimiento de la reserva no
+pagada del portfolio entre la evaluación anterior (el último Checkpoint 3 del histórico) y la
+actual en nueva exposición, pagos y cambio en el ultimate estimado — con gráfico de cascada. La
+primera vez que se confirma un Checkpoint 3 no hay evaluación anterior con la que comparar (el
+notebook lo indica explícitamente); a partir de la segunda vez que se confirme, se rellena con
+un movimiento real.
 
 ## Datos
 
@@ -166,7 +189,18 @@ manteniendo exactamente este esquema de columnas, o ajustar `DATA_PATH` en los n
    pestaña "GitHub", pega la URL de tu repo y selecciona el notebook (p. ej.
    `notebooks/01_data_agent.ipynb`). Colab lo abre en modo lectura desde GitHub.
 3. **Guardar cambios de vuelta a GitHub**: en Colab, `Archivo → Guardar una copia en GitHub`,
-   eligiendo la misma ruta/rama. Así cada sesión de trabajo queda versionada.
+   eligiendo la misma ruta/rama. Así cada sesión de trabajo queda versionada. **Importante**:
+   esto solo sube el notebook que tienes abierto — no sube los ficheros que ese notebook haya
+   escrito en `data/`. Tras confirmar el **Checkpoint 3** de `04_multilinea_synthesis_agent.ipynb`
+   (que guarda `data/audit_log_checkpoint3_portfolio.json` y `data/audit_log_history.json`, el
+   insumo de `05_documentation_agent.ipynb`), súbelos también con una celda de shell dentro del
+   propio Colab, p. ej.:
+   ```bash
+   %cd /content/agente-reserving
+   !git add data/audit_log_checkpoint3_portfolio.json data/audit_log_history.json
+   !git commit -m "Checkpoint 3: nueva evaluacion de portfolio"
+   !git push
+   ```
 4. El notebook necesita `data/synthetic_reserving_data.csv` en `../data/` relativo a
    `notebooks/`: si clonaste el repo completo en el entorno de Colab (`!git clone ...` en la
    primera celda) la ruta relativa ya funciona tal cual.
