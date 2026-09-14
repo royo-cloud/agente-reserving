@@ -26,6 +26,45 @@ Implementación propia, paso a paso, del **Reserve Development Agent** ilustrado
 - Entorno de desarrollo: **Google Colab**, usando la API de OpenAI (la API key se introduce
   de forma interactiva en cada sesión, nunca se guarda en el notebook ni en el repo).
 
+## Arquitectura: `src/` como única fuente de verdad
+
+Hasta el Incremento 5, cada notebook duplicaba sus propias copias de las funciones puras del
+Development/Methods Agent (11 medias candidatas, LDF, cola, ELR, AvE...) — necesario para que
+cada notebook siguiera siendo autocontenido en Colab, pero con el motor de cálculo repetido
+hasta 4 veces (03, 04, y variantes propias en 05/06) y riesgo real de que dos copias divergieran
+silenciosamente. Con la incorporación de `LLM_FULL` eso se volvió más urgente: RULE_BASED y
+LLM_FULL necesitan usar **exactamente el mismo cálculo** para que comparar ambos tenga sentido.
+
+- **`src/reserving.py`**: única fuente de verdad para carga de datos (`load_raw`, `get_triangle`,
+  `get_annual`, `load_segment_data`), validación (`check_completeness`, `check_paid_le_incurred`),
+  el Development Agent (`individual_factors`, `candidate_averages`, `canonical_method`,
+  `selected_ldf_from_candidates`, `bounds_flags`, `fit_exponential_tail`), y el **motor único**
+  de cálculo: `apply_assumptions(incurred, premium, company_ultimate, ldf, tail, elr,
+  method_by_ay)` — dadas unas hipótesis ya decididas, calcula % desarrollado, ultimate e IBNR.
+  `compute_line_results(seg_data, cfg)` (RULE_BASED) deriva esas hipótesis con las reglas y
+  llama a `apply_assumptions`; la verificación de `LLM_FULL` (`src/llm_full.py`) parsea las
+  hipótesis que reportó el LLM y llama a la **misma** `apply_assumptions` — no hay dos
+  implementaciones del mismo cálculo. También centraliza `backtest_ave_by_diagonal`,
+  `compute_reserve_walk`/`build_reserve_walk_table`, y constantes (`AVERAGE_METHODS`,
+  `DEFAULT_GLOBAL_METHOD`, thresholds, nombres de `Dataset_type`).
+- **`src/llm_full.py`**: payload compacto para el LLM, prompt, caché (`data_hash + segment +
+  valuation_date + model + prompt_version`) y verificación aritmética de `LLM_FULL` — reutiliza
+  `apply_assumptions` de `reserving.py` en vez de reimplementar el cálculo.
+- **`tests/`**: regresión de `src/` (`python tests/test_reserving.py`,
+  `python tests/test_llm_full.py`) — sin frameworks nuevos, asserts simples como el resto del
+  proyecto. Incluye un test que compara el resultado del motor consolidado contra el valor que
+  ya se había observado en producción para Autos/Daños Propios (ultimate 50.680.484), para que
+  cualquier cambio futuro en `src/` que altere ese número salte de inmediato.
+
+Los notebooks (03/04/05/06) importan de `src/` con `sys.path.insert(0, ".."); from src.reserving
+import ...` — funciona igual en Colab (tras el `git clone` inicial) que en local, siempre que se
+ejecuten desde `notebooks/`. `01_data_agent.ipynb` y `02_visualizacion_triangulos.ipynb`
+(Incremento 1, notebook de apoyo) se dejaron **sin migrar** deliberadamente: son hitos ya
+cerrados con un alcance más simple y anterior al propio sistema de 11 medias candidatas —
+forzarlos a `src/` habría significado o bien reescribir su contenido pedagógico, o bien hacer que
+`src/` tuviera que servir dos versiones distintas del mismo cálculo, justo lo contrario de "una
+sola fuente de verdad".
+
 ## Enfoque: "poco a poco"
 
 Siguiendo la recomendación del propio primer ("Nivel 2: empezar acotado — una línea de
@@ -40,6 +79,7 @@ uno como su propio notebook:
 | 2 | [`notebooks/03_development_methods_agent.ipynb`](notebooks/03_development_methods_agent.ipynb) | Development Agent + Methods Agent **interactivos** (widgets) para la línea inicial. Checkpoint 2 con overrides justificados y log de auditoría. | ✅ Hecho |
 | 3 | [`notebooks/04_multilinea_synthesis_agent.ipynb`](notebooks/04_multilinea_synthesis_agent.ipynb) | Un **selector de línea** da acceso, para cualquiera de las 5 líneas, a un **panel unificado con pestañas** (medias candidatas + ATA clicable, cola y métodos, desarrollo, **Agente vs. Actuario**, **frecuencia y severidad**, AvE, resumen+LLM, checkpoint) con **estado independiente por línea**. Checkpoint 2 por línea + Synthesis Agent (IBNR de portfolio, loss ratio, reserve-to-premium, **reserve walk** contra la evaluación anterior, AvE agregado, reasonableness check, detalle de la línea seleccionada). Checkpoint 3, que guarda un **paquete de evaluación** (`data/audit_log_checkpoint3_portfolio.json` + histórico en `data/audit_log_history.json`) para el Incremento 4. | ✅ Hecho |
 | 4 | [`notebooks/05_documentation_agent.ipynb`](notebooks/05_documentation_agent.ipynb) | Documentation Agent: lee el paquete del Checkpoint 3 (no recalcula nada) y genera el documento — resumen ejecutivo con narración LLM y comparación vs. la evaluación anterior, validación (AvE), reserve walk, y tabla de metodologías aplicadas con gráfico interactivo. Checkpoint 4 (sign-off). | ✅ Hecho |
+| 5 | [`notebooks/06_llm_full_benchmark.ipynb`](notebooks/06_llm_full_benchmark.ipynb) | Benchmark **`RULE_BASED` vs. `LLM_FULL`** (ver sección propia más abajo): segunda vía de cálculo donde el LLM hace de extremo a extremo el análisis de una línea (exclusiones, LDF, cola, ELR, método por AY, ultimate, IBNR), pero Python siempre recalcula y verifica el resultado antes de usarlo. No es un checkpoint nuevo — es una herramienta de comparación. | ✅ Hecho |
 
 **Nota**: la base tiene 6 combinaciones LOB×GHR, pero `Hogar/Total` es un *rollup* derivado
 (= `Atmosféricos` + `Resto`), no una línea de exposición independiente — el Incremento 3 lo
@@ -123,6 +163,52 @@ actual en nueva exposición, pagos y cambio en el ultimate estimado — con grá
 primera vez que se confirma un Checkpoint 3 no hay evaluación anterior con la que comparar (el
 notebook lo indica explícitamente); a partir de la segunda vez que se confirme, se rellena con
 un movimiento real.
+
+## Incremento 5: `RULE_BASED` vs. `LLM_FULL` (`06_llm_full_benchmark.ipynb`)
+
+Hasta aquí, el LLM solo narraba — nunca calculaba. Este notebook añade, aparte y sin tocar la
+metodología existente, una **segunda vía de cálculo** para comparar sobre el mismo snapshot de
+datos:
+
+- **`RULE_BASED`**: la metodología intacta de los Incrementos 2-3, en su configuración 100%
+  automática (la misma que la pestaña "Agente vs. Actuario" llama *Agente*).
+- **`LLM_FULL`**: el LLM recibe, por línea, un JSON compacto (triángulos de pagado/incurrido,
+  factores edad-edad individuales, medias simple y ponderada por volumen como referencia,
+  posibles outliers ya detectados por z-score, primas, exposición y counts —
+  **sin `Ultimate Cost (Company)` ni `IBNR (Company)`**, para no anclarlo al resultado ya
+  registrado) y decide de extremo a extremo: exclusiones, LDF por periodo, cola, ELR, método
+  (Chain-Ladder / BF / Expected Loss) por año de ocurrencia, porcentaje desarrollado, ultimate e
+  IBNR por AY y totales, más `confidence`, `human_review_required` y una justificación breve.
+  Responde solo JSON (modo `response_format: json_object` de OpenAI).
+
+**Lo importante — verificación, no confianza ciega**: aunque el LLM entrega también sus propios
+números, **Python vuelve a calcular ultimate e IBNR desde cero**, aplicando exactamente el LDF,
+la cola, el ELR y el método que el LLM eligió (con las mismas fórmulas que `RULE_BASED`). Esto
+separa dos causas de un mal resultado que de otro modo se confundirían:
+
+- **mal juicio actuarial** — las hipótesis que eligió el LLM no son razonables (se ve comparando
+  `python_verified_result` contra `RULE_BASED` y contra la compañía);
+- **error aritmético del LLM** — las hipótesis pueden ser razonables, pero el propio LLM sumó
+  mal al reportar su `total_ultimate`/`total_ibnr` (se ve comparando `llm_reported_result`
+  contra `python_verified_result`: `arithmetic_absolute_error`, `arithmetic_percentage_error`,
+  `arithmetic_pass`, con una tolerancia del 1%).
+
+La cifra que se muestra y se usaría en cualquier comparación downstream es siempre la
+**verificada por Python**, nunca la que el LLM reporta directamente — el principio del proyecto
+no cambia: el LLM propone y calcula, pero Python decide qué número es correcto, y la aprobación
+final sigue siendo del actuario (esto es un benchmark, no sustituye ningún checkpoint).
+
+**Control de coste/tokens**: una sola llamada por línea (`segment + valuation_date`, nunca por
+AY ni por periodo — 5 llamadas como máximo por ejecución completa del portfolio), payload
+compacto sin gráficos ni Markdown, salida JSON corta, y **caché** por
+`data_hash + segment + valuation_date + model + prompt_version` en `data/llm_full_cache.json`
+(si cambias el CSV, el modelo o `PROMPT_VERSION`, la caché se invalida sola; si no, una
+re-ejecución no vuelve a gastar tokens). Los botones de la sección 6 no se disparan solos al
+ejecutar el notebook — hay que pulsarlos, para no gastar tokens sin querer.
+
+La comparación **`RULE_BASED` vs. `LLM_FULL`** (sección 7) muestra, por línea y a nivel de
+portfolio: ultimate y método por AY de ambas vías, la diferencia entre ellas, `confidence` y
+`human_review_required` del LLM, y el resultado de la verificación aritmética.
 
 ## Datos
 
