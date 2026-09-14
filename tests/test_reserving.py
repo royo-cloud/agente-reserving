@@ -22,8 +22,9 @@ from src.reserving import (
     apply_assumptions, backtest_ave_by_diagonal, bounds_flags, build_reserve_walk_table,
     candidate_averages, canonical_method, cdf_from_dev, check_completeness, check_paid_le_incurred,
     compute_line_results, compute_reserve_walk, default_exclusion, derive_elr_a_priori,
-    fit_exponential_tail, individual_factors, latest_diagonal, latest_dev_period, list_segments,
-    load_raw, load_segment_data, make_default_line_state, select_method_auto,
+    fit_exponential_tail, fit_tail_chainladder, individual_factors, latest_diagonal,
+    latest_dev_period, list_segments, load_raw, load_segment_data, make_default_line_state,
+    select_method_auto, selected_ldf_from_candidates,
 )
 
 DATA_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "synthetic_reserving_data.csv")
@@ -123,6 +124,17 @@ def test_fit_exponential_tail_insufficient_data():
     assert tail == 1.0
     assert "insuficientes" in note.lower()
     print("OK test_fit_exponential_tail_insufficient_data")
+
+
+def test_fit_tail_chainladder_degenerate_case():
+    """Con muy pocos LDF utilizables, chainladder.TailCurve debe caer en cola=1.0 (igual que
+    fit_exponential_tail con datos insuficientes), no reventar."""
+    t = _toy_triangle()
+    ldf = pd.Series({2: 1.05})  # un solo factor -> insuficiente para ajustar una curva
+    tail, note = fit_tail_chainladder(t, ldf)
+    assert tail == 1.0
+    assert "chainladder" in note.lower()
+    print("OK test_fit_tail_chainladder_degenerate_case")
 
 
 def test_derive_elr_a_priori():
@@ -258,6 +270,31 @@ def test_load_raw_and_segment_data_against_real_csv():
     assert abs(result["total_ibnr"] - 4_611_174) < 1.0
     print(f"OK test_load_raw_and_segment_data_against_real_csv "
           f"(ultimate={result['total_ultimate']:,.0f}, ibnr={result['total_ibnr']:,.0f})")
+
+
+def test_fit_tail_chainladder_against_real_csv():
+    if not os.path.exists(DATA_PATH):
+        print("SKIP test_fit_tail_chainladder_against_real_csv (no se encuentra el CSV)")
+        return
+    raw = load_raw(DATA_PATH)
+    seg_data = load_segment_data(raw, "Autos", "Daños Propios")
+    incurred, factors = seg_data["incurred"], seg_data["factors"]
+    exclude = default_exclusion(incurred)
+    candidates = candidate_averages(incurred, factors, exclude)
+    ldf = selected_ldf_from_candidates(candidates, "Volume - 10 Ex hi/lo", {})
+
+    tail, note = fit_tail_chainladder(incurred, ldf)
+    # Valor observado con estos mismos datos y este mismo LDF (chainladder.TailCurve,
+    # curve='inverse_power'/Sherman) -- fija el comportamiento para detectar regresiones.
+    assert abs(tail - 1.0966279406864352) < 1e-6, f"cola chainladder cambio: {tail}"
+
+    cfg = make_default_line_state(incurred, sorted(incurred.index))
+    cfg["tail_mode"] = "chainladder"
+    result = compute_line_results(seg_data, cfg)
+    assert abs(result["tail"] - tail) < 1e-9
+    assert "chainladder" in result["tail_note"].lower()
+    print(f"OK test_fit_tail_chainladder_against_real_csv (tail={tail:.6f}, "
+          f"total_ultimate={result['total_ultimate']:,.0f})")
 
 
 def test_check_functions():

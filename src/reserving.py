@@ -249,6 +249,32 @@ def fit_exponential_tail(ldf: pd.Series) -> tuple[float, str]:
     return float(np.clip(implied, 1.0, 1.5)), f"Ajuste exponencial -> cola implícita {implied:.4f}."
 
 
+def fit_tail_chainladder(triangle: pd.DataFrame, ldf: pd.Series, curve: str = "inverse_power") -> tuple[float, str]:
+    """Ajuste de cola con el paquete `chainladder` (curva de Sherman/inverse_power por
+    defecto -el estandar en la literatura actuarial para ajuste de colas-, o 'exponential').
+    Importante: chainladder NO deriva su propio LDF aquí — se le inyecta, vía
+    `chainladder.DevelopmentConstant`, el LDF que YA seleccionamos con nuestro propio sistema
+    de 11 medias candidatas; chainladder solo ajusta la curva de extrapolación sobre ese mismo
+    vector. Import perezoso: si `chainladder` no está instalado, el error solo aparece al usar
+    este modo de cola, no al importar el resto de src/reserving.py."""
+    import chainladder as cl
+
+    rows = [
+        {"origin": ay, "development": ay + dev - 1, "value": val}
+        for ay in triangle.index for dev, val in triangle.loc[ay].dropna().items()
+    ]
+    long_df = pd.DataFrame(rows)
+    long_df["origin"] = pd.to_datetime(long_df["origin"].astype(str) + "-01-01")
+    long_df["development"] = pd.to_datetime(long_df["development"].astype(str) + "-01-01")
+    cl_triangle = cl.Triangle(long_df, origin="origin", development="development", columns="value", cumulative=True)
+
+    patterns = {int((period - 1) * 12): float(value) for period, value in ldf.items()}
+    dev_constant = cl.DevelopmentConstant(patterns=patterns, style="ldf").fit_transform(cl_triangle)
+    tail_fit = cl.TailCurve(curve=curve).fit(dev_constant)
+    tail = float(np.clip(float(tail_fit.tail_.values.flatten()[0]), 1.0, 1.5))
+    return tail, f"chainladder.TailCurve(curve='{curve}') sobre nuestro LDF -> cola {tail:.4f}."
+
+
 def cdf_from_dev(triangle: pd.DataFrame, ldf: pd.Series, tail: float) -> dict:
     max_dev = sorted(triangle.columns)[-1]
     cdf = {max_dev: tail}
@@ -381,6 +407,8 @@ def compute_line_results(seg_data: dict, cfg: dict) -> dict:
         tail, tail_note = float(cfg["tail_manual"]), f"Cola manual: {cfg['tail_manual']:.3f}."
     elif cfg["tail_mode"] == "exp":
         tail, tail_note = fit_exponential_tail(ldf)
+    elif cfg["tail_mode"] == "chainladder":
+        tail, tail_note = fit_tail_chainladder(incurred, ldf)
     else:
         tail, tail_note = 1.0, "Sin cola adicional."
 

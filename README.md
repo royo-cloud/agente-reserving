@@ -38,7 +38,9 @@ LLM_FULL necesitan usar **exactamente el mismo cálculo** para que comparar ambo
 - **`src/reserving.py`**: única fuente de verdad para carga de datos (`load_raw`, `get_triangle`,
   `get_annual`, `load_segment_data`), validación (`check_completeness`, `check_paid_le_incurred`),
   el Development Agent (`individual_factors`, `candidate_averages`, `canonical_method`,
-  `selected_ldf_from_candidates`, `bounds_flags`, `fit_exponential_tail`), y el **motor único**
+  `selected_ldf_from_candidates`, `bounds_flags`, `fit_exponential_tail`, `fit_tail_chainladder`
+  — ajuste de cola con el paquete `chainladder`, curva de Sherman/inverse_power sobre nuestro
+  propio LDF—), y el **motor único**
   de cálculo: `apply_assumptions(incurred, premium, company_ultimate, ldf, tail, elr,
   method_by_ay)` — dadas unas hipótesis ya decididas, calcula % desarrollado, ultimate e IBNR.
   `compute_line_results(seg_data, cfg)` (RULE_BASED) deriva esas hipótesis con las reglas y
@@ -111,8 +113,11 @@ Pensado para que el actuario decida con apoyo visual, no editando código:
   líneas finas ocultas — se activan haciendo clic en su nombre en la leyenda para comparar.
   **Clic en un punto** para excluirlo/incluirlo (✕ roja = excluido; naranja = incluido pero
   fuera del bounds check, >20% de desviación).
-- **Factor de cola**: sin cola (1.000), manual (deslizador), o un ajuste exponencial
-  simplificado sobre los propios LDFs (posible mejora futura: curva de Sherman).
+- **Factor de cola**: sin cola (1.000), manual (deslizador), ajuste exponencial simplificado
+  sobre los propios LDFs, o **chainladder (Sherman)** — `chainladder.TailCurve(curve=
+  'inverse_power')` ajustado sobre el mismo LDF que ya seleccionamos (vía
+  `chainladder.DevelopmentConstant`: chainladder no deriva su propio LDF aquí, solo aporta la
+  curva de extrapolación). Ver `fit_tail_chainladder` en `src/reserving.py`.
 - **Método por año de ocurrencia**: automático (regla de madurez) o forzado por año
   (Chain-Ladder / BF / Expected Loss).
 - **Vista de portfolio**: desarrollo real (sólido) vs. proyectado (discontinuo) de las 10
@@ -287,9 +292,26 @@ manteniendo exactamente este esquema de columnas, o ajustar `DATA_PATH` en los n
    !git commit -m "Checkpoint 3: nueva evaluacion de portfolio"
    !git push
    ```
-4. El notebook necesita `data/synthetic_reserving_data.csv` en `../data/` relativo a
-   `notebooks/`: si clonaste el repo completo en el entorno de Colab (`!git clone ...` en la
-   primera celda) la ruta relativa ya funciona tal cual.
+4. **Cada notebook trae su propia celda de arranque** (justo después de la introducción, antes
+   de "0. Setup") que clona el repo entero en `/content/agente-reserving` y se coloca en
+   `notebooks/` — así `../data/...` y `sys.path.insert(0, "..")` (para importar `src/`) siempre
+   funcionan, sin depender de haber ejecutado antes otro notebook en la misma sesión:
+   ```python
+   %cd /content
+   from google.colab import userdata
+   import os
+   os.environ["GH_TOKEN"] = userdata.get("GH_TOKEN")
+   os.environ["OPENAI_API_KEY"] = userdata.get("OPENAI_API_KEY")
+
+   !rm -rf /content/agente-reserving
+   !git clone https://$GH_TOKEN@github.com/royo-cloud/agente-reserving.git -q
+   %cd /content/agente-reserving/notebooks
+   ```
+   Requiere dos **secrets de Colab** (icono de llave en el panel izquierdo): `GH_TOKEN` (token
+   de GitHub con permiso `repo`, para clonar y para el `git push` del paso 3) y
+   `OPENAI_API_KEY`. El `rm -rf` previo garantiza un clon limpio de `main` en cada ejecución —
+   si tenías cambios sin subir en `/content/agente-reserving` de una sesión anterior, se pierden
+   (por eso el paso 3 sube lo importante a GitHub antes de volver a ejecutar esta celda).
 
 ### Opción B — Subida manual a Colab (para probar rápido, sin Git)
 

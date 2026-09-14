@@ -7,3 +7,4 @@ ipywidgets>=8.0
 numpy>=1.24
 matplotlib>=3.7
 anywidget>=0.9
+chainladder>=0.8
