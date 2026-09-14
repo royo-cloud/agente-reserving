@@ -1,0 +1,21 @@
+name: Notebook interface checks
+on:
+  pull_request:
+    paths:
+      - 'notebooks/**'
+      - 'src/notebook_ui.py'
+      - 'tests/test_notebook_ui.py'
+      - '.github/workflows/notebook-ui.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  presentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas>=2.0' 'numpy>=1.24' 'plotly>=5.20' 'ipywidgets>=8.0' 'ipython>=8.0' 'matplotlib>=3.7' 'jinja2>=3.1'
+      - run: python -m unittest discover -s tests -p test_notebook_ui.py -v
