@@ -92,8 +92,36 @@ def cards(items):
 def notice(message):
     return widgets.HTML('<div class="rv-shell rv-banner">' + escape(str(message)) + '</div>')
 
+def workflow_strip(active):
+    """Orientation only: highlight a phase without implying checkpoint approval."""
+    stages = [
+        ("data", "Data", "Checkpoint 1 · Datos"),
+        ("development", "Development → Control de factores → Methods", "Checkpoint 2 · Línea"),
+        ("synthesis", "Synthesis → Razonabilidad", "Checkpoint 3 · Portfolio"),
+        ("documentation", "Documentation", "Checkpoint 4 · Firma final"),
+    ]
+    content = '<div class="rv-shell rv-cards">'
+    for key, label, checkpoint in stages:
+        border = "border-top:4px solid #0d9488;" if key == active else ""
+        content += ('<div class="rv-card" style="' + border + '"><div class="rv-label">'
+                    + escape(label) + '</div><div class="rv-note">' + escape(checkpoint) + '</div></div>')
+    content += '</div>'
+    if active == "benchmark":
+        content += '<p>Benchmark auxiliar · no añade fases ni sustituye checkpoints.</p>'
+    return widgets.HTML(CSS + content)
+
+def bounds_review(result):
+    """Expose the engine's flags between Development and Methods without recomputing them."""
+    flagged = sorted(result.get("flagged", []))
+    details = "; ".join(f"AY {ay}, desarrollo {dev}" for ay, dev in flagged)
+    return panel(
+        cards([("Factores señalados", str(len(flagged)), "Resultado del control automático vigente")]),
+        notice(details if flagged else "Sin factores señalados por el control automático vigente."),
+        notice("Revisa las señales antes de seleccionar métodos. Una señal no excluye automáticamente el factor ni confirma la línea."),
+    )
+
 def panel(*children):
-    box = widgets.VBox(list(children), layout=widgets.Layout(width="100%", gap="12px"))
+    box = widgets.VBox(list(children), layout=widgets.Layout(width="100%", grid_gap="12px"))
     box.add_class("rv-panel")
     return box
 

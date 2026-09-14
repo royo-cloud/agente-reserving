@@ -5,6 +5,14 @@ Implementación propia, paso a paso, del **Reserve Development Agent** ilustrado
 ("Illustrative Reserving Agent Workflow"): un workflow multilínea con agentes especializados
 (Data, Development, Methods, Synthesis, Documentation) y cuatro checkpoints de revisión humana.
 
+## Recorrido de la interfaz
+
+El orden de la página 25 del CAS AI Primer se conserva: **Data → Checkpoint 1 → Development (LDF y cola) → control de factores → Methods (IBNR por AY) → Checkpoint 2 por línea → Synthesis y razonabilidad → Checkpoint 3 → Documentation → Checkpoint 4**.
+
+Empieza en **01** (datos y comprobación visual antes del Checkpoint 1), continúa en **03** para la línea inicial y en **04** para ampliar la revisión a todas las líneas y consolidar el portfolio. **05** documenta la evaluación aceptada. **02** es apoyo de la fase de datos y **06** es un benchmark auxiliar: ninguno añade etapas ni sustituye checkpoints.
+
+Las pestañas de 03 y 04 siguen Development / control de factores / Methods / Checkpoint 2. La cola pertenece a Development; los gráficos y comentarios se agrupan dentro de su fase. [Guía de uso y secuencia](docs/notebook-interface.md).
+
 ## Referencias
 
 - **Fuente de la arquitectura objetivo**: CAS AI Primer, sección "Agentic AI" (pág. 8–12) y
@@ -77,7 +85,7 @@ uno como su propio notebook:
 | # | Notebook | Alcance | Estado |
 |---|---|---|---|
 | 1 | [`notebooks/01_data_agent.ipynb`](notebooks/01_data_agent.ipynb) | Data Agent: carga los 6 segmentos, valida un triángulo (línea inicial: Autos/RC Personales) — completitud, vigencia de diagonal, pagado ≤ incurrido — y redacta resumen. Checkpoint 1. | ✅ Hecho |
-| — | [`notebooks/02_visualizacion_triangulos.ipynb`](notebooks/02_visualizacion_triangulos.ipynb) | Notebook de apoyo (no es un agente): triángulos interactivos, curvas de desarrollo, LDFs, frecuencia/severidad, comparación preliminar vs. benchmark de la compañía. | ✅ Hecho |
+| — | [`notebooks/02_visualizacion_triangulos.ipynb`](notebooks/02_visualizacion_triangulos.ipynb) | Notebook de apoyo (no es un agente): triángulos interactivos, curvas de desarrollo, LDFs, frecuencia/severidad, referencia de importes registrados por la compañía. | ✅ Hecho |
 | 2 | [`notebooks/03_development_methods_agent.ipynb`](notebooks/03_development_methods_agent.ipynb) | Development Agent + Methods Agent **interactivos** (widgets) para la línea inicial. Checkpoint 2 con overrides justificados y log de auditoría. | ✅ Hecho |
 | 3 | [`notebooks/04_multilinea_synthesis_agent.ipynb`](notebooks/04_multilinea_synthesis_agent.ipynb) | Un **selector de línea** da acceso, para cualquiera de las 5 líneas, a un **panel unificado con pestañas** (medias candidatas + ATA clicable, cola y métodos, desarrollo, **Agente vs. Actuario**, **frecuencia y severidad**, AvE, resumen+LLM, checkpoint) con **estado independiente por línea**. Checkpoint 2 por línea + Synthesis Agent (IBNR de portfolio, loss ratio, reserve-to-premium, **reserve walk** contra la evaluación anterior, AvE agregado, reasonableness check, detalle de la línea seleccionada). Checkpoint 3, que guarda un **paquete de evaluación** (`data/audit_log_checkpoint3_portfolio.json` + histórico en `data/audit_log_history.json`) para el Incremento 4. | ✅ Hecho |
 | 4 | [`notebooks/05_documentation_agent.ipynb`](notebooks/05_documentation_agent.ipynb) | Documentation Agent: lee el paquete del Checkpoint 3 (no recalcula nada) y genera el documento — resumen ejecutivo con narración LLM y comparación vs. la evaluación anterior, validación (AvE), reserve walk, y tabla de metodologías aplicadas con gráfico interactivo. Checkpoint 4 (sign-off). | ✅ Hecho |
@@ -92,7 +100,7 @@ prima/pérdida dos veces.
 
 El mismo bloque interactivo descrito aquí está también disponible **para las 5 líneas, con un
 selector**, dentro de `04_multilinea_synthesis_agent.ipynb` — organizado en un **panel único
-con pestañas** (estilo software de reserving) que además añade dos pestañas nuevas: **"Agente
+con pestañas** en el orden del CAS. Dentro de Methods incorpora dos vistas de apoyo: **"Agente
 vs. Actuario"** (compara el ultimate 100% automático contra el resultado de tu configuración
 actual — el porqué de toda esta interactividad) y **"Frecuencia y severidad"** (coste medio,
 frecuencia, nº de siniestros e incurrido por AY). Usa el 03 si solo quieres trabajar una línea
@@ -340,3 +348,4 @@ En ambos casos:
 - Versión de modelo fijada explícitamente (`gpt-4o-mini` en el notebook 1) para reproducibilidad.
 - El resumen de cada agente se limita a los datos que se le pasan explícitamente — no se le
   pide al LLM que "invente" ni recalcule cifras.
+
