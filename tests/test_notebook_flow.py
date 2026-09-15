@@ -39,13 +39,31 @@ class WorkflowTests(unittest.TestCase):
         cwd = Path.cwd()
         os.chdir(ROOT / "notebooks")
         try:
-            with patch.dict(os.environ, {"OPENAI_API_KEY": "test-not-a-real-key"}), patch.object(ChatOpenAI, "invoke", side_effect=AssertionError("Unexpected model request")), patch.object(IPython.display, "display"), patch.object(ui, "display"), patch.object(ui, "show_chart"):
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "test-not-a-real-key"}), patch.object(ChatOpenAI, "invoke", side_effect=AssertionError("Unexpected model request")), patch.object(IPython.display, "display"), patch.object(ui, "display"), patch.object(ui, "show_chart"), patch("src.data_review_ui.show_chart"), patch("src.data_review_ui.display"):
                 for cell in notebook("03_development_methods_agent.ipynb")["cells"]:
                     text = source(cell)
                     if cell["cell_type"] == "code" and not text.startswith(("# Colab:", "!pip")):
                         exec(text, scope)
                 self.assertEqual(scope["workbench"].get_title(0), "Development")
                 self.assertFalse(scope["checkpoint_2_confirmed"])
+        finally:
+            os.chdir(cwd)
+
+    def test_data_agent_opens_without_api_key_or_model_calls(self):
+        import IPython.display
+        from src import data_review_ui as review_ui
+        from src import notebook_ui as ui
+        scope = {"__name__": "__main__"}
+        cwd = Path.cwd()
+        os.chdir(ROOT / "notebooks")
+        try:
+            with patch.object(review_ui.DataReviewPanel, "_default_client", side_effect=AssertionError("Unexpected client")), patch.object(IPython.display, "display"), patch.object(ui, "display"), patch.object(ui, "show_chart"), patch.object(review_ui, "show_chart"), patch.object(review_ui, "display"):
+                for cell in notebook("01_data_agent.ipynb")["cells"]:
+                    text = source(cell)
+                    if cell["cell_type"] == "code" and not text.startswith(("# Colab:", "!pip")):
+                        exec(text, scope)
+                self.assertFalse(scope["checkpoint_1_confirmed"])
+                self.assertEqual(scope["data_review_panel"].states[scope["data_review_panel"].active]["entry"]["origin"], "plantilla Python")
         finally:
             os.chdir(cwd)
 
@@ -60,7 +78,7 @@ class WorkflowTests(unittest.TestCase):
             with patch.dict(os.environ, {'OPENAI_API_KEY': 'test-not-a-real-key'}), \
                  patch.object(ChatOpenAI, 'invoke', side_effect=AssertionError('Unexpected model request')), \
                  patch.object(IPython.display, 'display'), patch.object(ui, 'display'), \
-                 patch.object(ui, 'show_chart'):
+                 patch.object(ui, 'show_chart'), patch('src.data_review_ui.show_chart'), patch('src.data_review_ui.display'):
                 for cell in notebook('04_multilinea_synthesis_agent.ipynb')['cells']:
                     text = source(cell)
                     if cell['cell_type'] != 'code' or text.startswith(('# Colab:', '!pip')):
