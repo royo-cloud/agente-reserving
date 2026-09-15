@@ -4,6 +4,8 @@ on:
     paths:
       - 'notebooks/**'
       - 'src/notebook_ui.py'
+      - 'src/data_review*.py'
+      - 'tests/test_data_review.py'
       - 'tests/test_notebook*.py'
       - '.github/workflows/notebook-ui.yml'
   workflow_dispatch:
@@ -20,3 +22,4 @@ jobs:
       - run: pip install 'pandas>=2.0' 'numpy>=1.24' 'plotly>=5.20' 'ipywidgets>=8.0' 'ipython>=8.0' 'matplotlib>=3.7' 'jinja2>=3.1' 'langchain-openai>=0.2' 'langgraph>=0.2' 'anywidget>=0.9'
       - run: python -m unittest discover -s tests -p 'test_notebook*.py' -v
 
+      - run: python -m unittest discover -s tests -p test_data_review.py -v

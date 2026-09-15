@@ -13,6 +13,10 @@ Empieza en **01** (datos y comprobación visual antes del Checkpoint 1), contin�
 
 Las pestañas de 03 y 04 siguen Development / control de factores / Methods / Checkpoint 2. La cola pertenece a Development; los gráficos y comentarios se agrupan dentro de su fase. [Guía de uso y secuencia](docs/notebook-interface.md).
 
+## Carta de revisión del Data Agent
+
+Los cuadernos **01 y 04** incorporan antes del Checkpoint 1 una carta inspirada en la figura 19 (pág. 36) de *LCP Faster close reserving* (agosto de 2026). Python calcula alineamiento incurrido/pagado contra ultimate registrado, sus gradientes logarítmicos y crecimiento de primas a cinco años. El LLM propone preguntas e hipótesis enlazadas a gráficos y tablas de evidencia; el actuario registra respuestas y próximos pasos. La generación es bajo demanda, con caché por snapshot y exportación HTML/JSON. Los scores no se presentan como SHAP ni como probabilidades de deterioro. [Fórmulas, alcance y uso](docs/data-review-lcp.md).
+
 ## Referencias
 
 - **Fuente de la arquitectura objetivo**: CAS AI Primer, sección "Agentic AI" (pág. 8–12) y

@@ -3,3 +3,8 @@ __pycache__/
 .env
 .venv/
 *.pyc
+
+
+# Revisiones locales del Data Agent
+data/data_review_cache.json
+data/data_reviews/
