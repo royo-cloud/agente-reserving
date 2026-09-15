@@ -157,7 +157,7 @@ class DataReviewPanel(widgets.VBox):
         from langchain_openai import ChatOpenAI
         if not os.environ.get('OPENAI_API_KEY'):
             os.environ['OPENAI_API_KEY']=getpass('OpenAI API key: ')
-        return ChatOpenAI(model=MODEL,temperature=0,max_tokens=1600,
+        return ChatOpenAI(model=MODEL,temperature=0,max_tokens=1600,max_retries=0,timeout=60,
                           model_kwargs={'response_format':{'type':'json_object'}})
 
     def _capture(self):
