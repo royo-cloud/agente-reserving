@@ -96,6 +96,27 @@ class ReviewTests(unittest.TestCase):
             client.invoke.return_value=SimpleNamespace(content='invalid')
             with self.assertRaises(ValueError):generate_letter(self.review,client,Path(directory)/'bad.json')
             self.assertFalse((Path(directory)/'bad.json').exists())
+    def test_missing_key_does_not_read_stdin_and_preserves_draft(self):
+        import os
+        from unittest.mock import patch
+        from src import data_review_ui as ui
+        from src.notebook_ui import install_theme
+        with patch('src.notebook_ui.display'):install_theme()
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True), \
+             patch('getpass.getpass', side_effect=AssertionError('stdin unavailable')), \
+             patch.object(ui, 'display'), patch.object(ui, 'show_chart'):
+            panel=ui.DataReviewPanel(self.raw,[('Autos','RC Personales')],2025,cache_path=Path(directory)/'cache.json')
+            previous=panel.states[panel.active]['entry']
+            panel._generate()
+            self.assertIn('Introduce la clave OpenAI',panel.status.value)
+            self.assertIs(previous,panel.states[panel.active]['entry'])
+            self.assertFalse(panel.generate_button.disabled)
+            with patch('langchain_openai.ChatOpenAI') as factory:
+                panel.api_key.value='test-placeholder'
+                panel._default_client()
+                self.assertEqual(factory.call_args.kwargs['api_key'],'test-placeholder')
+                self.assertNotIn('OPENAI_API_KEY',os.environ)
+
     def test_panel_generation_selection_answers_export(self):
         from src import data_review_ui as ui
         from src.notebook_ui import install_theme
