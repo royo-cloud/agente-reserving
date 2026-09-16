@@ -11,7 +11,7 @@ import plotly.io as pio
 COLORS = ["#2563eb", "#0d9488", "#d97706", "#7c3aed", "#e11d48", "#64748b"]
 CSS = """
 <style>
-.rv-shell {font-family:Inter,system-ui,sans-serif;color:#172b4d;width:100%}
+.rv-shell {font-family:Inter,system-ui,sans-serif;color:#172b4d;width:100%;box-sizing:border-box}
 .rv-hero {background:linear-gradient(115deg,#101e38,#193c60);color:#fff;
  padding:28px 32px;border-radius:18px;margin:12px 0 20px}
 .rv-eyebrow {font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8de2d4}
@@ -40,6 +40,23 @@ CSS = """
 </style>
 """
 
+# Colab outputs may live in separate documents. Each HTML fragment must carry
+# its own presentation instead of depending on install_theme in another cell.
+def styled_html(markup):
+    import re
+    rules = {}
+    for selector, body in re.findall(r"([.][a-z-]+)\s*\{([^{}]+)\}", CSS):
+        rules.setdefault(selector[1:], body)
+    def inline(match):
+        classes = match.group(1)
+        style = ";".join(rules.get(c, "") for c in classes.split())
+        return 'class="' + classes + '" style="' + style + '"'
+    # Existing per-element styles take precedence, e.g. the active phase border.
+    markup = re.sub(r'class="([^"]+)"(?: style="([^"]*)")?',
+                    lambda m: inline(m)[:-1] + ';' + (m.group(2) or '') + '"', markup)
+    return markup
+
+
 def install_theme():
     """Explicit template registration; never monkey-patch Plotly or widget classes."""
     pio.templates["reserving"] = go.layout.Template(
@@ -64,9 +81,9 @@ def install_theme():
         output.enable_custom_widget_manager()
 
 def hero(title, subtitle, stage="RESERVING / ACTUARIAL WORKSPACE"):
-    display(HTML('<div class="rv-shell rv-hero"><div class="rv-eyebrow">'
-                 + escape(stage) + '</div><h1>' + escape(title)
-                 + '</h1><p>' + escape(subtitle) + '</p></div>'))
+    display(HTML(styled_html('<div class="rv-shell rv-hero"><div class="rv-eyebrow">'
+                 + escape(stage) + '</div><h1 style="color:white;font-size:30px;margin:8px 0">' + escape(title)
+                 + '</h1><p style="color:#d0dfed;line-height:1.6">' + escape(subtitle) + '</p></div>')))
 
 def number(value, percent=False):
     if value is None:
@@ -83,14 +100,14 @@ def number(value, percent=False):
 
 def cards(items):
     """Items are (label, already formatted value, explanatory note). Escape all data."""
-    return widgets.HTML('<div class="rv-shell rv-cards">' + "".join(
+    return widgets.HTML(styled_html('<div class="rv-shell rv-cards">' + "".join(
         '<div class="rv-card"><div class="rv-label">' + escape(str(label))
         + '</div><div class="rv-value">' + escape(str(value))
         + '</div><div class="rv-note">' + escape(str(note)) + '</div></div>'
-        for label, value, note in items) + '</div>')
+        for label, value, note in items) + '</div>'), layout=widgets.Layout(width='100%'))
 
 def notice(message):
-    return widgets.HTML('<div class="rv-shell rv-banner">' + escape(str(message)) + '</div>')
+    return widgets.HTML(styled_html('<div class="rv-shell rv-banner">' + escape(str(message)) + '</div>'), layout=widgets.Layout(width='100%'))
 
 def workflow_strip(active):
     """Orientation only: highlight a phase without implying checkpoint approval."""
@@ -108,7 +125,7 @@ def workflow_strip(active):
     content += '</div>'
     if active == "benchmark":
         content += '<p>Benchmark auxiliar · no añade fases ni sustituye checkpoints.</p>'
-    return widgets.HTML(CSS + content)
+    return widgets.HTML(styled_html(content), layout=widgets.Layout(width="100%"))
 
 def bounds_review(result):
     """Expose the engine's flags between Development and Methods without recomputing them."""
@@ -121,7 +138,7 @@ def bounds_review(result):
     )
 
 def panel(*children):
-    box = widgets.VBox(list(children), layout=widgets.Layout(width="100%", grid_gap="12px"))
+    box = widgets.VBox(list(children), layout=widgets.Layout(width="100%", grid_gap="12px", padding="16px", border="1px solid #dce5ef"))
     box.add_class("rv-panel")
     return box
 
@@ -214,7 +231,7 @@ def triangle_explorer(raw):
         view = view.replace([np.inf, -np.inf], np.nan)
         diag = latest(tri)
         summary.children = (cards([
-            ("Segmento", f"{lob} / {ghr}", "Hogar / Total es un rollup; no sumar con sus componentes"),
+            ("Segmento", f"{lob} / {ghr}", "Agregado: no sumar con sus componentes" if (lob, ghr) == ("Hogar", "Total") else "Línea seleccionada"),
             ("Última diagonal", number(diag.sum(min_count=1)), metric.value + " · AY seleccionados"),
             ("Años visibles", str(len(tri)), f"{year.value[0]} – {year.value[1]}"),
             ("Celdas observadas", str(int(tri.notna().sum().sum())), "Los huecos no se convierten en ceros"),
@@ -263,4 +280,4 @@ def triangle_explorer(raw):
     for control in (segment, metric, mode, year):
         control.observe(render, names="value")
     render()
-    return panel(widgets.HBox([segment, metric]), mode, year, summary, views)
+    return panel(widgets.HBox([segment, metric], layout=widgets.Layout(flex_flow="row wrap", grid_gap="12px", width="100%")), mode, year, summary, views)

@@ -48,6 +48,18 @@ class PresentationTests(unittest.TestCase):
         for value in [None, np.nan, np.inf]:
             self.assertEqual(ui.number(value), "—")
 
+    def test_cards_keep_layout_without_global_stylesheet(self):
+        from html.parser import HTMLParser
+        class Elements(HTMLParser):
+            def __init__(self): super().__init__(); self.elements=[]
+            def handle_starttag(self,tag,attrs): self.elements.append(dict(attrs))
+        parser=Elements();parser.feed(ui.cards([('Indicador','12','Detalle')]).value)
+        by_class={e.get('class'):e.get('style','') for e in parser.elements}
+        self.assertIn('display:grid',by_class['rv-shell rv-cards'])
+        self.assertIn('padding:18px',by_class['rv-card'])
+        self.assertIn('font-size:25px',by_class['rv-value'])
+        self.assertIn('border-left',ui.notice('Información').value)
+
     def test_explorer_renders_and_all_controls_refresh(self):
         raw = pd.read_csv("data/synthetic_reserving_data.csv", parse_dates=["Origin_Date", "Development_Date"])
         raw["accident_year"] = raw["Origin_Date"].dt.year

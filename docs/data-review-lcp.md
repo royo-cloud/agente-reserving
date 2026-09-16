@@ -43,6 +43,7 @@ La estructura está inspirada en la figura 19. **No se reproduce su probabilidad
 El LLM redacta una síntesis, preguntas, hipótesis a contrastar y siguientes comprobaciones. Python calcula y adjunta las cifras. El prompt distingue errores del dato, señales de razonabilidad y posibles explicaciones (mezcla, inflación, gestión, case reserves, grandes siniestros).
 
 - Botón **Generar carta con LLM**; ninguna llamada al abrir el panel, cambiar segmento, ver gráficos o responder.
+- La clave se toma de `OPENAI_API_KEY` o del campo oculto «Clave OpenAI». No se usa entrada de consola dentro del botón. El campo se vacía al terminar el intento y su valor no se escribe en la caché ni en las exportaciones.
 - Una llamada por línea sin caché; salida JSON limitada a 1.600 tokens. Se envían valores y hasta tres cohortes relevantes por score, sin imágenes ni triángulos completos.
 - Caché por hash del snapshot/valoración, versión de diagnóstico, modelo y hash del prompt. Los registros de uso devueltos por el proveedor se conservan en el JSON.
 - IDs de evidencia validados, entre tres y cinco preguntas, sin duplicados. La salida narrativa no puede contener dígitos ni porcentajes: las cifras visibles las inserta Python.
@@ -61,3 +62,7 @@ Las respuestas se conservan por línea durante la sesión. Guardar una revisión
 `python -m unittest discover -s tests -p 'test_data_review.py'`
 
 Incluye un caso de cálculo manual, límites, gradientes, extremos exactos de primas, corte temporal, duplicados, referencias inválidas, caché, ausencia de llamadas al explorar, persistencia de respuestas al cambiar de línea y exportación HTML/JSON. No realiza llamadas reales a proveedores LLM.
+
+## Presentación en cuadernos
+
+Las tarjetas, avisos y cabeceras incluyen estilos en el propio HTML para que funcionen en salidas aisladas, como las de Colab. Los controles usan dimensiones y ajuste de filas de ipywidgets; no dependen de CSS emitido por una celda anterior.

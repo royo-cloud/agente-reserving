@@ -83,7 +83,7 @@ def dashboard_figure(review):
                         y=[METRICS[k] for k in keys],orientation='h',
                         marker_color=['#db2777' if (review['metrics'][k]['score'] or 0)>=2 else '#0d9488' for k in keys],
                         hovertemplate='%{y}<br>Score %{x:.3f}<extra></extra>'))
-    fig.update_layout(title='Señales de alineamiento · no son SHAP ni probabilidades',height=330)
+    fig.update_layout(title='Diagnósticos de alineamiento',height=330)
     fig.update_xaxes(range=[-10,10],title_text='Score LCP [-10, +10]')
     return polish(fig)
 
@@ -128,6 +128,10 @@ def save_review_bundle(directory, review, entry, answers):
     return base.with_suffix('.html'),base.with_suffix('.json')
 
 
+class MissingReviewKey(ValueError):
+    """An explicit credential field is empty; never prompt on kernel stdin."""
+
+
 class DataReviewPanel(widgets.VBox):
     """Generate only on click; each segment/snapshot keeps independent draft and answers."""
     def __init__(self, raw, segments, valuation_year, *, client_factory=None,
@@ -137,27 +141,28 @@ class DataReviewPanel(widgets.VBox):
         self.client_factory=client_factory or self._default_client
         self.cache_path=cache_path;self.output_dir=output_dir
         self.states={};self.answer_widgets={};self.active=None
-        self.selector=widgets.Dropdown(options=[(f'{a} / {b}',(a,b)) for a,b in segments],description='Línea:')
-        self.generate_button=widgets.Button(description='Generar carta con LLM',button_style='primary')
-        self.save_button=widgets.Button(description='Guardar carta y respuestas',button_style='success')
-        self.status=widgets.HTML()
+        self.selector=widgets.Dropdown(options=[(f'{a} / {b}',(a,b)) for a,b in segments],description='Línea:',layout=widgets.Layout(width='330px',max_width='100%'))
+        self.generate_button=widgets.Button(description='Generar carta con LLM',button_style='primary',layout=widgets.Layout(width='210px',height='40px',flex='0 0 auto'))
+        self.save_button=widgets.Button(description='Guardar carta y respuestas',button_style='success',layout=widgets.Layout(width='245px',height='40px',flex='0 0 auto'))
+        self.api_key=widgets.Password(description='Clave OpenAI:',placeholder='Solo si no está configurada en el entorno',
+                                      style={'description_width':'100px'},layout=widgets.Layout(width='460px',max_width='100%'))
+        self.status=widgets.HTML(layout=widgets.Layout(width='100%'))
         self.body=widgets.VBox()
-        super().__init__([notice('Data Agent · carta de revisión previa al Checkpoint 1. Generar usa una llamada por línea sin caché; explorar y responder no consume tokens.'),
-                          widgets.HBox([self.selector,self.generate_button,self.save_button]),self.status,self.body])
+        super().__init__([notice('Revisión del dato · Checkpoint 1. Explora las evidencias y registra tus respuestas. Genera la carta cuando quieras incorporar la revisión del LLM.'),
+                          widgets.HBox([self.selector,self.generate_button,self.save_button],layout=widgets.Layout(flex_flow='row wrap',grid_gap='10px',width='100%')),self.api_key,self.status,self.body],layout=widgets.Layout(width='100%',padding='16px',border='1px solid #dce5ef',grid_gap='12px'))
         self.add_class('rv-panel')
         self.selector.observe(self._select,names='value')
         self.generate_button.on_click(self._generate)
         self.save_button.on_click(self._save)
         self._select()
 
-    @staticmethod
-    def _default_client():
+    def _default_client(self):
         import os
-        from getpass import getpass
         from langchain_openai import ChatOpenAI
-        if not os.environ.get('OPENAI_API_KEY'):
-            os.environ['OPENAI_API_KEY']=getpass('OpenAI API key: ')
-        return ChatOpenAI(model=MODEL,temperature=0,max_tokens=1600,max_retries=0,timeout=60,
+        key=self.api_key.value.strip() or os.environ.get('OPENAI_API_KEY','').strip()
+        if not key:
+            raise MissingReviewKey()
+        return ChatOpenAI(api_key=key,model=MODEL,temperature=0,max_tokens=1600,max_retries=0,timeout=60,
                           model_kwargs={'response_format':{'type':'json_object'}})
 
     def _capture(self):
@@ -190,7 +195,8 @@ class DataReviewPanel(widgets.VBox):
             with output:show_chart(evidence_figure(review['evidence'][key]))
             top.append(output)
         exhibits=widgets.Tab(children=top)
-        for i,key in enumerate(ranking):exhibits.set_title(i,review['evidence'][key]['label'])
+        tab_labels={'incurred_alignment':'Incurridos','paid_alignment':'Pagados','incurred_gradient':'Gradiente incurrido','paid_gradient':'Gradiente pagado'}
+        for i,key in enumerate(ranking):exhibits.set_title(i,tab_labels[key])
         questions=[];self.answer_widgets={}
         for q in entry['letter']['questions']:
             item=review['evidence'][q['evidence_id']]
@@ -210,10 +216,10 @@ class DataReviewPanel(widgets.VBox):
         accordion=widgets.Accordion(children=questions,selected_index=0)
         for i,q in enumerate(entry['letter']['questions']):accordion.set_title(i,f"{i+1}. {review['evidence'][q['evidence_id']]['label']}")
         self.status.value=escape('Borrador · '+entry['origin']+(' · caché' if entry.get('from_cache') else ''))
-        revision_note=notice('Si ha cambiado la formulación de las preguntas, las respuestas se conservan por evidencia pero vuelven a Pendiente; revisa su pertinencia antes de resolverlas.')
-        self.body.children=(revision_note,cards(scores),notice(evidence_fact(review['evidence']['premium_growth'])),summary,
+        revision_note=notice('Las preguntas han cambiado. Revisa las respuestas conservadas antes de marcarlas como resueltas.') if entry.get('previous_questions') else None
+        self.body.children=tuple(x for x in (revision_note,cards(scores),notice(evidence_fact(review['evidence']['premium_growth'])),summary,
                             notice('Tres diagnósticos destacados por magnitud del score, sin atribución causal.'),exhibits,
-                            widgets.HTML('<h3>Discusión</h3><p>'+escape(entry['letter']['summary'])+'</p>'),accordion)
+                            widgets.HTML('<h3>Discusión</h3><p>'+escape(entry['letter']['summary'])+'</p>'),accordion) if x is not None)
 
     def _generate(self,_=None):
         self._capture()
@@ -235,9 +241,19 @@ class DataReviewPanel(widgets.VBox):
                 new_entry['previous_questions']=state['entry']['previous_questions']
             state['entry']=new_entry
             self._render()
+        except MissingReviewKey:
+            self.status.value=notice('Introduce la clave OpenAI en el campo superior y vuelve a pulsar Generar carta con LLM. El borrador sigue disponible.').value
         except Exception as exc:
-            self.status.value=escape('No se pudo generar una carta válida ('+type(exc).__name__+'). Se conserva el borrador anterior y las respuestas; no se reintenta automáticamente.')
+            messages={'AuthenticationError':'La clave no ha sido aceptada. Revisa tu clave OpenAI.',
+                      'RateLimitError':'OpenAI ha indicado un límite de cuota o de solicitudes. Revisa tu cuenta antes de volver a intentar.',
+                      'APITimeoutError':'OpenAI no ha respondido dentro del tiempo de espera.',
+                      'APIConnectionError':'No se ha podido conectar con OpenAI.',
+                      'ValueError':'La respuesta recibida no cumple el formato de la carta.',
+                      'JSONDecodeError':'La respuesta recibida no cumple el formato de la carta.'}
+            message=messages.get(type(exc).__name__,'No se ha podido completar la carta ('+type(exc).__name__+').')
+            self.status.value=notice(message+' Se conservan el borrador y las respuestas.').value
         finally:
+            self.api_key.value=''
             self.generate_button.disabled=self.selector.disabled=self.save_button.disabled=False
 
     def _save(self,_=None):
